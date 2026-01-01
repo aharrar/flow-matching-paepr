@@ -1,0 +1,82 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\newcplabel{^_1}{1}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{1}{section.2}\protected@file@percent }
+\citation{Haghverdi2018}
+\citation{Hie2019}
+\citation{polanski2019bbknn}
+\citation{shaham2017removal}
+\citation{Lotfollahi2019}
+\citation{Amodio2019}
+\citation{dong2022deepst}
+\citation{li2023deepmnn}
+\citation{stuart2019comprehensive}
+\citation{korsunsky2019fast}
+\citation{Liu2020}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Learning setup and problem formulation}{2}{section.3}\protected@file@percent }
+\newlabel{defintion}{{3}{2}{Learning setup and problem formulation}{section.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces CBCA illustrates that matching marginals (and related independence-style criteria) does not imply distributional equality: two datasets can have identical marginal feature distributions while differing in their joint structure and semantics.}}{2}{figure.caption.1}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:cbca_need}{{1}{2}{CBCA illustrates that matching marginals (and related independence-style criteria) does not imply distributional equality: two datasets can have identical marginal feature distributions while differing in their joint structure and semantics}{figure.caption.1}{}}
+\citation{hyvarinen2001independent}
+\citation{Tran2020,luecken2022}
+\citation{luecken2022,Tran2020}
+\citation{shaham2017removal}
+\citation{Tran2020,luecken2022}
+\citation{luecken2022}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Stable Flow Matching for Batch Effect Removal (SFMBER)}{3}{section.4}\protected@file@percent }
+\newlabel{eq:deterministic_interpolant}{{1}{3}{Stable Flow Matching for Batch Effect Removal (SFMBER)}{equation.1}{}}
+\newlabel{eq:deterministic_velocity}{{2}{3}{Stable Flow Matching for Batch Effect Removal (SFMBER)}{equation.2}{}}
+\newlabel{eq:fm_loss}{{3}{3}{Stable Flow Matching for Batch Effect Removal (SFMBER)}{equation.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Experiments}{3}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {{5.1}}Metrics}{3}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {{5.2}}Baselines}{3}{subsection.5.2}\protected@file@percent }
+\citation{shaham2017removal}
+\citation{shaham2017removal}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces  Panel (a) depicts the latent encoder module, where model components are in green and loss components in blue. This stage is an autoencoder: the encoder $\phi (\cdot )$ maps an input $x = f(s, t)$ to a latent representation $s' = \phi (x)$; the decoder $D(\cdot )$ reconstructs the sample as $\hat  {x} = D(s')$. Reconstruction loss $R(\cdot , \cdot )$ (e.g., $\ell _1$, $\ell _2$) is computed between $x$ and $\hat  {x}$. Panel (b), shown at the same visual scale, illustrates the flow matching model used for distributional alignment in the latent space. }}{4}{figure.caption.8}\protected@file@percent }
+\newlabel{fig:uber_figs}{{2}{4}{Panel (a) depicts the latent encoder module, where model components are in green and loss components in blue. This stage is an autoencoder: the encoder $\phi (\cdot )$ maps an input $x = f(s, t)$ to a latent representation $s' = \phi (x)$; the decoder $D(\cdot )$ reconstructs the sample as $\hat {x} = D(s')$. Reconstruction loss $R(\cdot , \cdot )$ (e.g., $\ell _1$, $\ell _2$) is computed between $x$ and $\hat {x}$. Panel (b), shown at the same visual scale, illustrates the flow matching model used for distributional alignment in the latent space}{figure.caption.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {{5.3}}Datasets}{4}{subsection.5.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces  Types of batch effect removal. (a) Data after batch effect correction: When no distinct cell types are present, calibration merges the datasets into a single shared distribution. (b) Data after batch effect correction: When distinct cell types exist, calibration is applied only to the overlapping region, aligning shared cells while preserving distinct populations. }}{4}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:types_of_ber}{{3}{4}{Types of batch effect removal. (a) Data after batch effect correction: When no distinct cell types are present, calibration merges the datasets into a single shared distribution. (b) Data after batch effect correction: When distinct cell types exist, calibration is applied only to the overlapping region, aligning shared cells while preserving distinct populations}{figure.caption.9}{}}
+\newlabel{dataset:cytof}{{1}{4}{Datasets}{Item.1}{}}
+\newlabel{dataset:seq_cross}{{2}{4}{Datasets}{Item.2}{}}
+\newlabel{dataset:overlap}{{3}{5}{Datasets}{Item.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {{5.4}}Analysis - evaluation of biological conservation}{5}{subsection.5.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Comparison of batch correction with \textbf  {UBER} (panel \textbf  {a}) and \textbf  {SBER} (panel \textbf  {b}). Batch~1 cells are shown as squares and Batch~2 cells as circles. Both methods effectively align the two batches by integrating shared populations such as \textit  {DoubleNeg} and \textit  {pDC}. However, \textbf  {SBER} yields more distinct and well-defined clusters, fully mixing shared cell types while preserving the separation of batch-specific populations (\textit  {CD141} in Batch~1 and \textit  {CD1C} in Batch~2). In contrast, \textbf  {UBER} shows partial overcorrection, with the shared \textit  {CD141} population splitting into batch-specific subclusters.}}{5}{figure.caption.11}\protected@file@percent }
+\newlabel{fig:multi_plots_latex}{{4}{5}{Comparison of batch correction with \textbf {UBER} (panel \textbf {a}) and \textbf {SBER} (panel \textbf {b}). Batch~1 cells are shown as squares and Batch~2 cells as circles. Both methods effectively align the two batches by integrating shared populations such as \textit {DoubleNeg} and \textit {pDC}. However, \textbf {SBER} yields more distinct and well-defined clusters, fully mixing shared cell types while preserving the separation of batch-specific populations (\textit {CD141} in Batch~1 and \textit {CD1C} in Batch~2). In contrast, \textbf {UBER} shows partial overcorrection, with the shared \textit {CD141} population splitting into batch-specific subclusters}{figure.caption.11}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {{5.5}}Synthesis - evaluation of batch correction in input space}{5}{subsection.5.5}\protected@file@percent }
+\newlabel{sec:synthesis}{{{5.5}}{5}{Synthesis - evaluation of batch correction in input space}{subsection.5.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {{5.6}}Conclusion}{5}{subsection.5.6}\protected@file@percent }
+\bibcite{Tran2020}{{1}{}{{}}{{}}}
+\bibcite{luecken2022}{{2}{}{{}}{{}}}
+\bibcite{Titus2022}{{3}{}{{}}{{}}}
+\bibcite{shaham2017removal}{{4}{}{{}}{{}}}
+\bibcite{Liu2020}{{5}{}{{}}{{}}}
+\bibcite{Lotfollahi2019}{{6}{}{{}}{{}}}
+\bibcite{shaham2023discovery}{{7}{}{{}}{{}}}
+\bibcite{Yu2023}{{8}{}{{}}{{}}}
+\bibcite{jolliffe2002principal}{{9}{}{{}}{{}}}
+\bibcite{hyvarinen2001independent}{{10}{}{{}}{{}}}
+\bibcite{Haghverdi2018}{{11}{}{{}}{{}}}
+\bibcite{Hie2019}{{12}{}{{}}{{}}}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces  Performance comparison across datasets using NMI, ARI, and ASW. \textbf  {SBER} (supervised) and \textbf  {UBER} (unsupervised) were averaged over 10 random seeds due to stochasticity.}}{6}{table.caption.10}\protected@file@percent }
+\newlabel{tab:three_dataset_clean_latex}{{1}{6}{\\Performance comparison across datasets using NMI, ARI, and ASW. \textbf {SBER} (supervised) and \textbf {UBER} (unsupervised) were averaged over 10 random seeds due to stochasticity}{table.caption.10}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces \textbf  {Batch correction in input space} UMAP visualizations (color represents batch in panels (a,b,d,e)) demonstrating the impact of the UBER method on batch correction across two datasets. Panels (a,d) show the unaligned data before calibration, where batch effects are evident. Panels (b,e) display the data after applying the UBER method, revealing a significant improvement in alignment between batches. Panels (c,f) illustrate the corresponding alignment scores, quantified using Maximum Mean Discrepancy (MMD), which indicates the extent of alignment between the calibrated data and the target batch. The figure highlights the efficacy of UBER in reducing batch effects compared to traditional methods. Lower is better. }}{6}{figure.caption.12}\protected@file@percent }
+\newlabel{fig:shared_space}{{5}{6}{\textbf {Batch correction in input space} UMAP visualizations (color represents batch in panels (a,b,d,e)) demonstrating the impact of the UBER method on batch correction across two datasets. Panels (a,d) show the unaligned data before calibration, where batch effects are evident. Panels (b,e) display the data after applying the UBER method, revealing a significant improvement in alignment between batches. Panels (c,f) illustrate the corresponding alignment scores, quantified using Maximum Mean Discrepancy (MMD), which indicates the extent of alignment between the calibrated data and the target batch. The figure highlights the efficacy of UBER in reducing batch effects compared to traditional methods. Lower is better}{figure.caption.12}{}}
+\bibcite{polanski2019bbknn}{{13}{}{{}}{{}}}
+\bibcite{stuart2019comprehensive}{{14}{}{{}}{{}}}
+\bibcite{korsunsky2019fast}{{15}{}{{}}{{}}}
+\bibcite{Amodio2019}{{16}{}{{}}{{}}}
+\bibcite{dong2022deepst}{{17}{}{{}}{{}}}
+\bibcite{li2023deepmnn}{{18}{}{{}}{{}}}
+\bibcite{Frésard2019}{{19}{}{{}}{{}}}
+\bibcite{katz2024supervised}{{20}{}{{}}{{}}}
+\global\@namedef{@lastpage@}{7}
+\expandafter\ifx\csname c@myauthcount@totc\endcsname\relax\newcounter{myauthcount@totc}\fi\setcounter{myauthcount@totc}{2}
+\expandafter\ifx\csname c@myhistorycount@totc\endcsname\relax\newcounter{myhistorycount@totc}\fi\setcounter{myhistorycount@totc}{3}
+\expandafter\ifx\csname c@myaddcount@totc\endcsname\relax\newcounter{myaddcount@totc}\fi\setcounter{myaddcount@totc}{1}
+\providecommand\NAT@force@numbers{}\NAT@force@numbers
+\gdef \@abspage@last{7}

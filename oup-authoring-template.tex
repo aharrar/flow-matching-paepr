@@ -1,0 +1,850 @@
+\documentclass[unnumsec,webpdf,contemporary,large]{oup-authoring-template}%
+
+
+\usepackage{booktabs}
+\usepackage{tikz}
+\graphicspath{{Fig/}}
+
+% line numbers
+%\usepackage[mathlines, switch]{lineno}
+%\usepackage[right]{lineno}
+
+\theoremstyle{thmstyleone}%
+\newtheorem{theorem}{Theorem}%  meant for continuous numbers
+%%\newtheorem{theorem}{Theorem}[section]% meant for sectionwise numbers
+%% optional argument [theorem] produces theorem numbering sequence instead of independent numbers for Proposition
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{remark}[theorem]{Remark}%
+%%\newtheorem{proposition}{Proposition}% to get separate numbers for theorem and proposition etc.
+\theoremstyle{thmstyletwo}%
+\newtheorem{example}{Example}%
+
+\theoremstyle{thmstylethree}%
+\newtheorem{definition}{Definition}
+
+\raggedbottom
+\begin{document}
+
+\journaltitle{Bioinformatics}
+\DOI{DOI HERE}
+\copyrightyear{2025}
+\pubyear{2025}
+\access{Advance Access Publication Date: Day Month Year}
+\appnotes{Paper}
+
+\firstpage{1}
+
+%\subtitle{Subject Section}
+
+\title[Revisiting Batch Effect Correction]{Revisiting Batch Effect Correction: A Structured Problem Formulation and Novel Solutions}
+
+\author[1]{Avraham Harrar}
+\author[1,$\ast$]{Uri shaham}
+
+
+\authormark{Avraham harrar et al.}
+
+\address[1]{\orgdiv{Department of Computer Science}, \orgname{Bar Ilan University}, \orgaddress{\street{Ramat Gan}, \country{Israel}}}
+
+
+\corresp[$\ast$]{Corresponding author. \href{email:email-id.com}{uri.shaham@biu.ac.il}}
+
+\received{Date}{0}{Year}
+\revised{Date}{0}{Year}
+\accepted{Date}{0}{Year}
+
+
+
+\abstract{\noindent\textbf{Motivation:}
+Batch effects remain a major challenge in high-throughput biological data analysis, often introducing non-biological variation that confounds downstream inference. Existing correction methods frequently operate in a shared latent space, limiting interpretability and the ability to reconstruct corrected data in the original representation. There is a need for approaches that can robustly mitigate complex, non-linear batch effects while preserving the original data structure.\\
+\textbf{Results:}
+We propose a framework that leverages latent representations together with advanced generative modeling to address these challenges. By integrating structured preprocessing with flow-matching generative models, our approach effectively captures complex batch-specific transformations while maintaining compatibility with the original feature space. Across multiple datasets, this framework demonstrates superior performance compared to existing batch effect correction methods, providing a principled and interpretable solution for high-dimensional biological data.\\
+\textbf{Availability and Implementation:} 
+The implementation of our methods, including all code, datasets, experimental workflows, and supplementary material, is available in Python and has been made publicly accessible on GitHub: 
+\url{https://github.com/shaham-lab/flow-matching-for-batch-effect-removal}
+}
+% \\
+% \boxedtext{
+% \begin{itemize}
+% \item Key boxed text here.
+% \item Key boxed text here.
+% \item Key boxed text here.
+% \end{itemize}}
+
+\maketitle
+
+\section{Introduction}
+
+In recent years, advancements in high-throughput technologies have significantly enhanced our capacity to investigate complex biological systems. These technologies generate rich, high-dimensional molecular data that enable deeper insights into cellular states, disease mechanisms, and therapeutic responses. However, a critical challenge in this domain is the integration of data originating from multiple measurement sources or experimental settings. Even when the same sequencing platform is used, aggregating data across experimental batches often introduces a \textit{batch effect}, a form of systematic, non-biological variation induced by uncontrolled technical factors.
+
+For example, two distributions of high-dimensional molecular profiles derived from identical blood samples (technical replicates) but processed in separate experimental batches may exhibit substantial discrepancies due to batch-specific conditions. Such batch effects introduce systematic biases that can distort statistical analyses, confound downstream modeling tasks, and obscure the true underlying biological signal. The root causes of these effects are typically complex and influenced by numerous unknown or unmeasured variables, making their impact difficult to accurately model or correct.
+
+A limitation of many current batch effect correction methods is their reliance on a shared latent space, which can reduce interpretability and prevent reconstruction of corrected data in the original feature space. As a result, such approaches may inadequately address batch effects in settings where preserving the original representation is essential for downstream analyses.
+
+Meanwhile, generative modeling has advanced rapidly, particularly with the introduction of \textit{flow matching} models. These models have shown remarkable performance in high-dimensional domains such as computer vision, offering stable training, high-quality sample generation, and a flexible framework for modeling complex distributions. Such advances suggest the potential for effectively capturing intricate, non-linear batch effects in biological sequencing data.
+
+Building on these insights, we explore approaches that leverage the expressive power of flow matching in combination with structured latent representations. This framework enables principled mitigation of batch effects while preserving compatibility with the original data space, providing a robust foundation for downstream analyses.
+
+
+\section{Related Work}
+
+The literature on batch effect removal is extensive and cannot be exhaustively reviewed within the scope of this manuscript. In this  paper we focus particularly on approaches that perform batch effect correction in the original input space, as discussed below.
+
+Early batch effect correction methods primarily focused on calibrating measurements directly in the original feature space by explicitly modeling batch-associated variation. Classical parametric methods, such as ComBat, assume that batch effects can be expressed as feature-wise location and scale shifts and estimate these parameters using empirical Bayes techniques. By subtracting the inferred batch-specific components, these methods return a corrected data matrix in the original input space, enabling direct downstream analyses at the feature level. While effective in many settings, such approaches rely on restrictive assumptions that limit their ability to model complex, non-linear batch effects.
+
+Correspondence-based methods instead construct cross-batch matches and use them to define corrections in the observation space. MNN and fastMNN~\cite{Haghverdi2018}, Scanorama~\cite{Hie2019}, and BBKNN~\cite{polanski2019bbknn} identify mutual nearest neighbors across batches and apply additive shifts that align matched neighborhoods. These approaches are effective when local matches are reliable, but they remain inherently local and may not capture global, highly non-linear transformations.
+
+Deep learning methods learn flexible, non-linear maps by directly matching distributions across batches. Shaham et al.~\cite{shaham2017removal} use residual networks to minimize MMD between batches, while other architectures combine autoencoding, adversarial objectives, graph structure, or neighbor-based pairing to improve scalability and alignment (e.g., scGen~\cite{Lotfollahi2019}, SAUCIE~\cite{Amodio2019}, DeepST~\cite{dong2022deepst}, deepMNN~\cite{li2023deepmnn}). Despite strong empirical performance, these models typically provide limited theoretical guarantees for separating biological variation from batch-driven artifacts.
+
+While latent-space integration methods such as Seurat~\cite{stuart2019comprehensive}, Harmony~\cite{korsunsky2019fast}, and LIGER~\cite{Liu2020} can yield well-mixed embeddings, they do not directly produce corrected features and are therefore not our focus. More broadly, independence-style criteria in a learned representation do not imply distributional alignment, as illustrated by the CBCA example in Figure~\ref{fig:cbca_need}, where matching marginals can still coexist with different joint structure.
+
+Motivated by these limitations, we develop an input-space approach based on continuous flows that yields an explicitly invertible transformation and provides a principled objective for aligning batch distributions.
+
+\begin{figure*}[!b]
+    \centering
+    \includegraphics[width=\linewidth]{figures/architectures/cbca_all_four.png}
+    \caption{CBCA illustrates that matching marginals (and related independence-style criteria) does not imply distributional equality: two datasets can have identical marginal feature distributions while differing in their joint structure and semantics.}
+    \label{fig:cbca_need}
+\end{figure*}
+
+Motivated by these developments, we propose an input-space batch correction framework based on flow matching. Our approach learns an explicit, invertible transformation that aligns batch distributions directly in the original feature space, thereby preserving interpretability and enabling faithful reconstruction of corrected data. By leveraging the expressive power and training stability of flow matching, our method overcomes the limited representational capacity of classical calibration techniques and the reconstruction constraints of latent-space approaches, providing a principled solution for non-linear batch effect correction in high-dimensional biological data.
+
+\section{Learning setup and problem formulation}\label{defintion}
+Let $\mathbb{R}^d$ denote the observation space, with samples
+$x=(x^1,\ldots,x^d)\in\mathbb{R}^d$.
+In batch effect correction, we are given data from multiple batches.
+For clarity, we describe the learning problem for a source--target pair:
+let $p_0$ and $p_1$ denote the data distributions of the source and target
+batches, respectively. We introduce a continuous ``time'' index $t\in[0,1]$
+that parameterizes a path of intermediate distributions $\{p_t\}_{t\in[0,1]}$
+connecting $p_0$ to $p_1$.
+
+Two central objects in our formulation are:
+(i) a \emph{probability density path}
+\[
+p:[0,1]\times\mathbb{R}^d\to\mathbb{R}_{\ge 0},
+\]
+and (ii) a \emph{time-dependent vector field}
+\[
+v:[0,1]\times\mathbb{R}^d\to\mathbb{R}^d,
+\]
+where $p_t(x)$ denotes the data density at index $t$, and $v_t(x)$ specifies the
+instantaneous velocity of samples along the path.
+
+The vector field $v_t$ induces a family of diffeomorphic maps (a \emph{flow})
+$\phi:[0,1]\times\mathbb{R}^d\to\mathbb{R}^d$, defined as the solution of the
+ordinary differential equation (ODE):
+\begin{align}
+\frac{d}{dt} \phi_t(x) &= v_t(\phi_t(x)), \tag{1} \\
+\phi_{t}(x) &= x_t, \quad \text{for } x_t\sim p_t. \tag{2}
+\end{align}
+
+Following Chen et al.~(2018), we parameterize $v_t$ with a neural network
+$v_t(x;\theta)$, where $\theta \in \mathbb{R}^p$ are learnable parameters.
+This results in a \emph{Continuous Normalizing Flow} (CNF) that models a
+continuous transformation between batch distributions.
+
+For any pair $(t,t')$, integrating the ODE from $t$ to $t'$ yields a map
+$\phi_{t \rightarrow t'}$ that transports the reference density $p_t$ to $p_{t'}$
+via the push-forward relation
+\begin{equation}
+p_{t'} = [\phi_{t \rightarrow t'}]_* p_t, \tag{3}
+\end{equation}
+
+where the push-forward (change-of-variables) operator $*$ is given by
+\begin{equation}
+[\phi_{t \rightarrow t'}]_* p_t(x)
+=
+p_t(\phi_{t \rightarrow t'}^{-1}(x))
+\det\!\left[
+\frac{\partial \phi_{t \rightarrow t'}^{-1}}{\partial x}(x)
+\right]. \tag{4}
+\end{equation}
+
+\noindent\textbf{Batch correction via learned flows.}
+Once $v_\theta$ is learned, a corrected sample is obtained by integrating the ODE
+starting from a source observation $x_0$ to produce
+$\hat{x}_1=\phi_{0\rightarrow 1}(x_0)$. More generally, integrating from $t$ to
+$t'$ yields $\hat{x}_{t'}=\phi_{t\rightarrow t'}(x_t)$, enabling continuous
+translation between batch indices.
+Finally, mass conservation along the flow can be characterized via the
+continuity equation, which plays a central role in our theoretical analysis.
+
+
+
+
+\section{Stable Flow Matching for Batch Effect Removal (SFMBER)} 
+\begin{figure*}[h]
+    \centering
+
+    % Subfigure a
+    \begin{minipage}[b]{0.3\textwidth}
+
+        \centering
+        \begin{tikzpicture}
+            \node[anchor=south west] at (0,0)
+                {\includegraphics[width=\textwidth]{figures/architectures/flow-matching-latent.png}};
+        \end{tikzpicture}
+        \vspace{0.5em}
+        \textbf{(a)} Latent varibale
+    \end{minipage}
+    \hfill
+    % Subfigure b
+    \begin{minipage}[b]{0.49\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \node[anchor=south west] at (0,0)
+                {\includegraphics[width=\textwidth]{figures/architectures/flow-matching.png}};
+        \end{tikzpicture}
+        \vspace{0.5em}
+        \textbf{(b)} flow matching
+    \end{minipage}
+
+
+    \caption{
+         Panel (a) depicts the latent encoder module, where model components are in green and loss components in blue. This stage is an autoencoder: the encoder $\phi(\cdot)$ maps an input $x = f(s, t)$ to a latent representation $s' = \phi(x)$; the decoder $D(\cdot)$ reconstructs the sample as $\hat{x} = D(s')$. Reconstruction loss $R(\cdot, \cdot)$ (e.g., $\ell_1$, $\ell_2$) is computed between $x$ and $\hat{x}$. Panel (b), shown at the same visual scale, illustrates the flow matching model used for distributional alignment in the latent space.
+    }
+    \label{fig:uber_figs}
+\end{figure*}
+
+
+
+We propose \emph{Stable Flow Matching for Batch Effect Removal (SFMBER)}, a framework that integrates latent variable modeling with continuous flow matching to remove batch effects while preserving biologically meaningful variation. Given observations generated as $X = f(S, T)$, where $S$ denotes an unobserved biological state and $T$ a batch label, batch effect removal amounts to isolating the biological component while eliminating batch-dependent variation. 
+
+This problem can be viewed as a special case of \emph{Independent Component Analysis (ICA)}~\cite{hyvarinen2001independent}, where observed data arises from mixtures of statistically independent sources. While classical ICA is identifiable under linear mixing assumptions, biological data exhibits highly nonlinear interactions, rendering general nonlinear ICA non-identifiable without additional structure.
+
+Latent variable models such as autoencoders or variational autoencoders provide a natural mechanism for recovering a biologically informative representation, and adversarial or conditional objectives can further encourage independence between the learned latent representation and the batch label. However, statistical independence alone does not ensure that latent distributions associated with different batches are aligned: even when batch identity is not directly recoverable from the latent code, batch-dependent differences in geometry or higher-order structure may persist and affect downstream analyses. 
+
+To address this limitation, SFMBER decouples representation learning from distributional alignment. A latent autoencoder is first trained to obtain an information-preserving representation of the biological signal. Continuous flow matching is then applied in the latent space to learn a smooth and invertible transport map that aligns latent distributions across batches. Corrected samples are finally obtained by decoding the aligned latent representations back to the input space. Figure~\ref{fig:uber_figs} illustrates the resulting three-stage architecture.
+
+
+The remaining question is how to \emph{learn} $v_t$ from samples from the endpoint
+distributions (batches). Flow matching provides a simple and scalable regression
+objective for this purpose.
+
+\noindent\textbf{Flow matching objective.}
+Let $\pi(x_0,x_1)$ be a coupling between the source and target distributions,
+with marginals $x_0\sim p_0$ and $x_1\sim p_1$. In practice, $\pi$ can be chosen as
+the independent product $p_0\otimes p_1$, or can incorporate available matching
+information (e.g., labels or nearest-neighbor pairing) when such structure is
+available.
+Given $(x_0,x_1)\sim \pi$ and $t\sim \mathcal{U}[0,1]$, we construct an
+intermediate point $x_t$ using a tractable conditional path
+$q_t(\cdot\,|\,x_0,x_1)$. In this work we use a deterministic (ODE-based)
+interpolant,
+\begin{equation}
+x_t \;=\; (1-t)\,x_0 + t\,x_1,
+\label{eq:deterministic_interpolant}
+\end{equation}
+which defines a straight-line path between paired endpoints.
+The corresponding conditional velocity is available in closed form:
+\begin{equation}
+u_t(x_0,x_1)\;:=\;\frac{d}{dt}x_t \;=\; (x_1-x_0).
+\label{eq:deterministic_velocity}
+\end{equation}
+Flow matching trains the vector field $v_\theta(t,x)$ by regressing onto this
+conditional velocity at samples $x_t$:
+\begin{equation}
+\mathcal{L}_{\mathrm{FM}}(\theta)
+\;=\;
+\mathbb{E}_{(x_0,x_1)\sim\pi,\;t\sim\mathcal{U}[0,1]}
+\Big[\,
+\|v_\theta(t,x_t)-u_t(x_0,x_1)\|_2^2
+\Big].
+\label{eq:fm_loss}
+\end{equation}
+Intuitively, this objective teaches $v_\theta$ to predict the instantaneous
+transport direction at intermediate points along many source--target pairs,
+thereby inducing a global flow that maps $p_0$ to $p_1$.
+
+
+
+
+\section{Experiments}
+This section describes the experimental framework used to evaluate the proposed SBER and UBER methods. We begin by introducing the datasets and the quantitative metrics used for assessment. This is followed by a detailed analysis within the latent code space, focusing on the preservation of biological signals (Analysis), and the effectiveness of the UBER method in correcting batch effects in the original \textbf{input space} (Synthesis).
+\subsection{Metrics}
+
+To quantitatively assess model performance, we employ a suite of established metrics, each targeting a distinct aspect of the integration task. Our selection is grounded in both theoretical relevance and prior usage in recent benchmarking studies of batch correction methods~\cite{Tran2020,luecken2022}.
+
+To evaluate the preservation of biological structure(Analysis), specifically, the separation of cell types—we use the \textbf{Adjusted Silhouette Width (ASW)}, \textbf{Adjusted Rand Index (ARI)}, and \textbf{Normalized Mutual Information (NMI)}. These metrics are standard in benchmarking studies such as~\cite{luecken2022, Tran2020}:
+\begin{itemize}
+    \item \textbf{ASW} quantifies the cohesion of cells within the same type and their separation from other types, adjusted to account for batch effects.
+    \item \textbf{ARI} quantifies the similarity between predicted clusters, via $k$-means, and ground-truth labels.
+    \item \textbf{NMI} quantifies the mutual dependence between predicted and true cell type labels, normalized to the [0,1] range.
+\end{itemize}
+% To quantitatively assess model performance, we employ a suite of established metrics, categorized by their evaluation focus. 
+
+
+To evaluate the removal of batch effects in the \textbf{input space} (Synthesis), we use the \textbf{Maximum Mean Discrepancy (MMD)} metric. Inspired by its use in~\cite{shaham2017removal} for evaluating batch effect correction, MMD is a non-parametric, kernel-based measure of distributional similarity across batches. In our context, it is computed on the top 20 principal components (PCs) of the source and target batches after transformation, and is used to measure how much batch-related variation remains after correction. 
+%Since the input space is typically high-dimensional, computing MMD directly in the original space can be unstable and uninformative; projecting to a lower-dimensional PC space makes the comparison more robust and meaningful.
+For a more detailed explanation of each metric, please refer to the online supplementary material.
+
+
+
+\subsection{Baselines}
+To evaluate the performance of our proposed approach, we compare it against established benchmarks and commonly used batch correction methods, following prior studies~\cite{Tran2020, luecken2022}. For biological conservation assessment, we adopt widely recognized tools such as \texttt{harmony}, \texttt{liger}, \texttt{scanorama}, \texttt{scVI}, and \texttt{bbknn}, which encompass both embedding- and correction-based strategies. The implementations of these methods follow those used in the benchmarking framework described in~\cite{luecken2022}, ensuring consistency and reproducibility across evaluations. Additionally, we include an \texttt{unintegrated} baseline representing the original, uncorrected data.
+
+To assess batch-effect removal in the input space, we follow the benchmark setup of~\cite{shaham2017removal}. In this setting, all compared methods—including our proposed \textbf{UBER}—operate directly on the original expression matrix rather than on a latent embedding. Specifically, we compare against:
+\begin{itemize}
+\item \textbf{Mean-Variance Normalization:} A straightforward normalization method aligning batch distributions by standardizing their mean and variance.
+\item \textbf{ComBat:} A popular empirical Bayes-based approach for batch effect adjustment.
+\item \textbf{PCA-based Correction:} A dimensionality reduction-based strategy that removes principal components most strongly associated with batch variation.
+\end{itemize}
+
+
+
+\subsection{Datasets}
+\begin{figure}[h]
+    \centering
+    \resizebox{0.5\textwidth}{!}{ % Scale both subfigures together
+        \begin{minipage}{\textwidth}
+            \begin{minipage}{0.48\textwidth}
+                \centering
+                \begin{tikzpicture}
+                    \node[anchor=south west, inner sep=0] at (0,0) {
+                        \includegraphics[width=\textwidth]{figures/types_of_ber/full_overlap_matched.png}
+                    };
+                    \node[anchor=north west, font=\large\bfseries] at (-0.5,8.2) {(a)};
+                \end{tikzpicture}
+            \end{minipage}
+            \hfill
+            \begin{minipage}{0.48\textwidth}
+                \centering
+                \begin{tikzpicture}
+                    \node[anchor=south west, inner sep=0] at (0,0) {
+                        \includegraphics[width=\textwidth]{figures/types_of_ber/partial_overlap_shared_only.png}
+                    };
+                    \node[anchor=north west, font=\large\bfseries] at (-0.5,8.2) {(b)};
+                \end{tikzpicture}
+            \end{minipage}
+        \end{minipage}
+    }
+    \caption{
+        Types of batch effect removal.  
+        (a) Data after batch effect correction: When no distinct cell types are present, calibration merges the datasets into a single shared distribution.  
+        (b) Data after batch effect correction: When distinct cell types exist, calibration is applied only to the overlapping region, aligning shared cells while preserving distinct populations.
+    }
+    \label{fig:types_of_ber}
+\end{figure}
+To assess the generality of our batch correction methods, we evaluate them across two broad scenarios, as illustrated in Figure~\ref{fig:types_of_ber}: (a) \textit{full-overlap}, where all cell populations are shared across batches, and (b) \textit{partial-overlap}, where batches contain both shared and distinct cell types. Datasets \textbf{CyTOF-P1-3M} (see Dataset \ref{dataset:cytof}) and \textbf{scRNA-DS2} (see Dataset \ref{dataset:seq_cross}) represent the full-overlap setting (Figure~\ref{fig:types_of_ber}a), while \textbf{scRNA-DS3} (see Dataset \ref{dataset:overlap}) corresponds to the partial-overlap setting (Figure~\ref{fig:types_of_ber}b).
+For clarity, we assign each dataset a unique identifier used consistently throughout this work.
+
+\begin{enumerate}
+
+\item \textbf{CyTOF-P1-3M} \label{dataset:cytof}
+
+This dataset, obtained from \cite{shaham2017removal}, comprises CyTOF mass cytometry data, which measure protein levels in individual cells using antibodies conjugated to heavy metal ions. CyTOF data are known to suffer from batch effects due to instrumental variability.
+
+For evaluation, we focus on a specific test case from this dataset: the sample from \textbf{Patient 1, 90 days post-treatment} (referred to as \textbf{P1-3M}), which serves as the target in a source-target batch correction scenario. The source is the corresponding baseline sample from the same patient (day 1).
+
+Each sample is characterized by 25 protein markers, with 1,800–5,000 cells per sample. This setting provides a realistic and challenging benchmark for assessing batch effect correction methods.% Additional datasets and results are provided in Appendix~\ref{appendix}.
+
+\item \textbf{scRNA-DS2: Cross-Technology Integration} \label{dataset:seq_cross}
+
+This dataset group evaluates robustness against batch effects introduced by different sequencing technologies, while retaining shared biological structure. It includes two complementary single-cell RNA-seq datasets with overlapping cell types but distinct technological origins:
+
+\begin{itemize}
+    \item \textbf{DS2a: Mouse Cell Atlas Integration} — This dataset integrates a Mouse Cell Atlas from two platforms: Microwell-Seq and Smart-Seq2. It includes 11 common cell types across nine organs, with 4,239 cells and 2,715 cells in each batch, respectively. The datasets share 15,006 genes. We use this dataset for \textbf{analysis}, due to its rich biological diversity and well-annotated multi-organ composition, which makes it particularly suited for evaluating biological structure preservation across batches.
+
+
+    \item \textbf{DS2b: Hematopoietic Cell Integration} — This dataset combines Mouse Hematopoietic Stem and Progenitor Cells measured using SMART-seq2  and MARS-seq. It contains 1,920 and 2,729 cells per batch, respectively, across a shared set of 3,467 highly variable genes. We use DS2b for \textbf{synthesis} because it features a well-defined batch structure and a focused cell population, providing a controlled environment for training batch correction models. Its moderate dimensionality also ensures computational efficiency and stability when working directly in the original input space.
+
+\end{itemize}
+
+Both DS2a and DS2b assess the ability of batch correction methods to align cell populations across different sequencing technologies.
+
+\item \textbf{scRNA-DS3: Similar vs. Dissimilar Cell Types} \label{dataset:overlap}
+
+This dataset is constructed to evaluate the performance of batch correction methods in a nuanced scenario involving both shared and distinct cell populations. It consists of two batches:
+
+\begin{itemize}
+\item \textbf{Batch 1}: \textit{DoubleNeg}, \textit{CD141}, \textit{pDC}
+\item \textbf{Batch 2}: \textit{CD1C}, \textit{DoubleNeg}, \textit{pDC}
+\end{itemize}
+
+Two cell types — \textit{DoubleNeg} and \textit{pDC} — are shared across batches, while \textit{CD1C} and \textit{CD141} are unique to Batch 2 and Batch 1, respectively. This setup poses a challenge for integration methods: they must align the shared cell types accurately while preserving the biological distinction between the unique cell types. The goal is to assess each method’s ability to avoid overcorrection and prevent artificial mixing of dissimilar populations.
+\end{enumerate}
+
+
+\subsection{Analysis - evaluation of biological conservation}
+In this section, we evaluate the effectiveness of our proposed batch correction methods, \textbf{SBER} and \textbf{UBER}, in the \textbf{code space}. The objective is to integrate data from multiple experiments while preserving true biological variation, ensuring that the corrected representation is free from batch-specific artifacts and remains suitable for downstream analyses such as cell type identification.
+
+\begin{table*}[h!]
+\centering
+\resizebox{\textwidth}{!}{
+
+\begin{tabular}{l lccccccccc}
+\toprule
+& \multirow{2}{*}{Method} 
+& \multicolumn{3}{c}{NMI} 
+& \multicolumn{3}{c}{ARI} 
+& \multicolumn{3}{c}{ASW} \\
+ &  & scRNA-DS3 & scRNA-DS2a & CyTOF-P1-3M 
+ & scRNA-DS3 & scRNA-DS2a & CyTOF-P1-3M 
+ & scRNA-DS3 & scRNA-DS2a & CyTOF-P1-3M \\
+\midrule
+\multirow{7}{*}{\makebox[0pt][r]{unsup\ }$\left\{\rule{0pt}{4em}\right.$}
+
+& unintegrated     & 0.660 & 0.641 & 0.403 & 0.424 & 0.398 & 0.517 & 0.565 & 0.548 & 0.588 \\
+& harmony          & 0.713 & 0.685 & 0.381 & 0.628 & 0.609 & 0.488 & 0.586 & 0.570 & 0.550 \\
+& liger            & 0.702 & 0.690 & 0.418 & 0.547 & 0.530 & 0.584 & 0.539 & 0.510 & 0.539 \\
+& scanorama        & 0.712 & 0.680 & 0.4005 & 0.4438 & 0.420 & 0.516 & 0.562 & 0.541 & 0.595 \\
+& scvi             & 0.722 & 0.710 & 0.374 & 0.577 & 0.560 & 0.514 & 0.529 & 0.503 & 0.554 \\
+& bbknn            & --     & --     & 0.308 & --     & --     & 0.3792 & --     & --     & --     \\
+& UBER             & \textbf{0.744} $\pm$ \textbf{0.01} & \textbf{0.731} $\pm$ \textbf{0.01} & $0.233 \pm 0.01$ 
+& \textbf{0.637} $\pm$ \textbf{0.01} & 0.589 $\pm$ 0.01 & $0.135\pm 0.01$ 
+& \textbf{0.582} $\pm$ \textbf{0.01} & \textbf{0.586} $\pm$ \textbf{0.01} & \textbf{0.716} $\pm$ \textbf{0.01} \\
+% & \multicolumn{10}{l}{\hspace{1.5em} \textit{Unsupervised methods (unsup)}} \\
+\midrule
+\multirow{1}{*}{\makebox[0pt][r]{\textit{sup}\ }$\left\{\rule{0pt}{0.5em}\right.$}
+& SBER             & 0.845 $\pm$ 0.01 & 0.800 $\pm$ 0.02 & 0.641 $\pm$ 0.01 
+& 0.803 $\pm$ 0.02 & 0.778 $\pm$ 0.01 & 0.666 $\pm$ 0.01 
+& 0.771 $\pm$ 0.03 & 0.740 $\pm$ 0.01 & 0.977 $\pm$ 0.001 \\
+% & \multicolumn{10}{l}{\hspace{1.5em} \textit{Supervised methods (sup)}} \\
+\bottomrule
+\end{tabular}}
+\caption{\\Performance comparison across datasets using NMI, ARI, and ASW. 
+\textbf{SBER} (supervised) and \textbf{UBER} (unsupervised) were averaged over 10 random seeds due to stochasticity.}
+\label{tab:three_dataset_clean_latex}
+\end{table*}
+
+
+
+Table~\ref{tab:three_dataset_clean_latex} presents the results, indicating that \textbf{UBER} generally surpasses current state-of-the-art methods across most datasets, including \textbf{scRNA-DS3} and \textbf{scRNA-DS2a}. For \textbf{CyTOF-P1-3M}, however, the performance is less consistent, yielding mixed outcomes. While the ASW score is high, the NMI and ARI are lower, reflecting that \textbf{UBER} does not explicitly aim to maximize cell-type clustering.
+
+It is important to emphasize that direct comparisons between \textbf{SBER} and unsupervised methods (e.g., Harmony, Liger, Scanorama, scVI, BBKNN, UBER) are not strictly equivalent. \textbf{SBER} leverages partial supervision, whereas the other methods rely solely on the intrinsic structure of the data. To provide a fair evaluation between sber and the rest of unsupervised methods, we applied identical preprocessing steps and evaluation metrics across all methods. In our experimental design, \textbf{SBER} is trained with only $30\%$ of the labeled data from the target batch, following the scenario where $\mathcal{N}_0 \gg \mathcal{N}_1$~(\ref{remark:remark_2}). Despite this limited supervision, \textbf{SBER} consistently achieves superior performance and outperforms all competing methods, as summarized in Table~\ref{tab:three_dataset_clean_latex}.
+To further contextualize these quantitative results, we examine the \textbf{scRNA-DS3} dataset (see Dataset~\ref{dataset:overlap}), specifically designed to evaluate integration of shared and batch-specific cell populations (Figure~\ref{fig:multi_plots_latex}).  
+Both methods—\textbf{UBER} (panel \textbf{a}) and \textbf{SBER} (panel \textbf{b})—effectively mix the two batches, as evidenced by the alignment of shared cell types.
+For \textbf{SBER}, as expected, each cell type forms distinct and well-defined clusters:  
+\begin{itemize}
+    \item Shared populations such as \textit{DoubleNeg} and \textit{pDC} are fully integrated across batches, showing no batch-induced separation.  
+    \item Batch-specific populations (\textit{CD141} in Batch~1 and \textit{CD1C} in Batch~2) remain clearly separated, preserving their biological identity.  
+\end{itemize}
+In \textbf{UBER}, integration also aligns the batches, but with a key distinction: while the \textit{DoubleNeg} and \textit{pDC} clusters remain well-preserved, the \textit{CD141} population—shared across batches—splits into two subclusters corresponding to the individual batches. This behavior is expected, as UBER relies on reconstruction and does not explicitly aim to maximize cell-type separation.  
+\subsection{Synthesis - evaluation of batch correction in input space}\label{sec:synthesis}
+In this section, we evaluate our unsupervised method's (\textbf{UBER}) ability to correct batch effects directly in the high-dimensional \textbf{input space}, a task whose difficulty varies depending on the dataset's characteristics as illustrated in Figure~\ref{fig:types_of_ber}.
+
+
+
+\begin{figure}
+    % ---------- First Row ----------
+    \begin{minipage}{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \node[anchor=south west] at (0,0) {
+                \includegraphics[width=\textwidth]{figures/manging_distinct/two_images_last.png}
+            };
+\node[font=\bfseries] at (0.2,4.3) {a)};
+
+% (b) at chosen coordinate
+\node[font=\bfseries] at (4.5,4.3) {b)};
+
+
+            \draw[fill=black] (0.4,5.5) rectangle ++(0.15,0.15);
+            \node[anchor=west, font=\scriptsize] at (0.6,5.5) {\textbf{Batch 1}};
+            \draw[fill=black] (0.5,5) circle (0.1); 
+            \node[anchor=west, font=\scriptsize] at (0.6,5) {\textbf{Batch 2}};
+        \definecolor{turquoise}{RGB}{64,224,208}
+
+            \draw[fill=red!70] (3.5,5.5) rectangle ++(0.15,0.15);
+        \node[anchor=west, font=\scriptsize] at (3.7,5.5) {\textbf{CD141}};
+                
+            \draw[fill=turquoise] (5.15,5.5) rectangle ++(0.15,0.15);
+            \node[anchor=west, font=\scriptsize] at (5.35,5.5) {\textbf{DoubleNeg}};
+            
+            % Row 2
+            \draw[fill=orange!70] (3.5,5) rectangle ++(0.15,0.15);
+            \node[anchor=west, font=\scriptsize] at (3.7,5) {\textbf{pDC}};
+            
+            \draw[fill=blue!70] (5.15,5) rectangle ++(0.15,0.15);
+            \node[anchor=west, font=\scriptsize] at (5.35,5) {\textbf{CD1C}};
+            % Cell type legend
+            % Row 1
+        \end{tikzpicture}
+    \end{minipage}
+  
+\caption{Comparison of batch correction with \textbf{UBER} (panel \textbf{a}) and \textbf{SBER} (panel \textbf{b}).  
+Batch~1 cells are shown as squares and Batch~2 cells as circles.  
+Both methods effectively align the two batches by integrating shared populations such as \textit{DoubleNeg} and \textit{pDC}.  
+However, \textbf{SBER} yields more distinct and well-defined clusters, fully mixing shared cell types while preserving the separation of batch-specific populations (\textit{CD141} in Batch~1 and \textit{CD1C} in Batch~2).  
+In contrast, \textbf{UBER} shows partial overcorrection, with the shared \textit{CD141} population splitting into batch-specific subclusters.}
+
+    
+    \label{fig:multi_plots_latex}
+\end{figure}
+
+
+Our evaluation addresses datasets where batches contain the same underlying biological populations but differ due to technical variability, a common scenario in cross-technology or longitudinal studies. For these cases, such as the cross-technology integration benchmark (\textbf{scRNA-DS2b}, see~\ref{dataset:seq_cross}) and the CyTOF dataset (\textbf{CyTOF-P1-3M}, see~\ref{dataset:cytof}), UBER demonstrates strong performance. As shown in Figure~\ref{fig:shared_space}, UMAP visualizations (panels a and b) reveal that UBER achieves superior mixing of cells across batches compared to the uncorrected state. The quantitative assessment in panel (c) corroborates this, showing that UBER consistently achieves the lowest MMD scores among all benchmarked methods, indicating the most effective distributional alignment in the input space.
+
+
+\begin{figure*}[h!]
+  \centering
+
+  % ---------- First Row ----------
+  \begin{minipage}{0.29\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/dataset_5/before-calibrationp_batch.png}
+    \vspace{2pt}
+    {\scriptsize\textbf{(a)} Before calibration (Dataset scRNA-DS2.b)}
+  \end{minipage}
+  \hfill
+  \begin{minipage}{0.31\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/dataset_5/after-calibration-target_calibrated_src_batch.png}
+    \vspace{2pt}
+    {\scriptsize\textbf{(b)} Our proposed approach (Dataset scRNA-DS2.b)}
+  \end{minipage}
+  \hfill
+  \begin{minipage}{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/dataset_5/mmd_orignal_space_dataset_5.png}
+    \vspace{2pt}
+    {\scriptsize\textbf{ \\ (c)} MMD table (Dataset scRNA-DS2.b)}
+  \end{minipage}
+
+  \vspace{1em}
+
+  % ---------- Second Row ----------
+  \begin{minipage}{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/dataset_p1_3m/before-calibrationp_batch.png}
+    \vspace{2pt}
+    {\scriptsize\textbf{(d)} Before calibration (Dataset CyTOF-P1-3M)}
+  \end{minipage}
+  \hfill
+  \begin{minipage}{0.28\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/dataset_p1_3m/after-calibration-target_calibrated_src_batch.png}
+    \vspace{2pt}
+    {\scriptsize\textbf{(e)} Our proposed approach (CyTOF-P1-3M)}
+  \end{minipage}
+  \hfill
+  \begin{minipage}{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/dataset_p1_3m/mmd_orignal_space_dataset_pa_3m.png}
+    \vspace{2pt}
+    {\scriptsize\textbf{\\(f)} MMD table (Dataset CyTOF-P1-3M)}
+  \end{minipage}
+
+  \caption{\textbf{Batch correction in input space}
+    UMAP visualizations (color represents batch in panels (a,b,d,e)) demonstrating the impact of the UBER method on batch correction across two datasets. 
+    Panels (a,d) show the unaligned data before calibration, where batch effects are evident. 
+    Panels (b,e) display the data after applying the UBER method, revealing a significant improvement in alignment between batches. 
+    Panels (c,f) illustrate the corresponding alignment scores, quantified using Maximum Mean Discrepancy (MMD), which indicates the extent of alignment between the calibrated data and the target batch. 
+    The figure highlights the efficacy of UBER in reducing batch effects compared to traditional methods. Lower is better.
+  }
+  \label{fig:shared_space}
+\end{figure*}
+
+
+
+\subsection{Conclusion}
+
+We introduced two novel methods for batch effect removal: \textbf{UBER}, an unsupervised method, and \textbf{SBER}, a supervised approach. Experiments on CyTOF and scRNA-seq data show that SBER outperforms state-of-the-art methods in biological conservation and clustering, while UBER offers strong correction with some limitations in clustering accuracy.
+
+Both methods are theoretically grounded, with formal proofs provided in the online supplementary material. Although our experiments focus on two batches, the methods naturally extend to multiple batches, increasing their applicability. This is particularly valuable in supervised settings, where prior knowledge across batches can be leveraged to guide correction.
+
+Our framework provides robust solutions for supervised and unsupervised scenarios, contributing to more accurate and scalable data integration in bioinformatics.
+
+\begin{thebibliography}{99}
+
+\bibitem{Tran2020}
+Tran H.T.N. et al.  
+A benchmark of batch-effect correction methods for scRNA-seq.  
+\textit{Genome Biol.}, 21, 2020.
+
+
+
+
+
+\bibitem{luecken2022}
+Luecken M.D. et al.  
+Benchmarking atlas-level data integration in single-cell genomics.  
+\textit{Nat. Methods}, 19, 2022.
+
+
+
+
+
+\bibitem{Titus2022}
+Titus A.J. et al.  
+Framework for cross-platform scRNA-seq of tumor microenvironments.  
+\textit{Genome Biol.}, 23, 2022.
+
+
+\bibitem{shaham2017removal}
+Shaham U. et al.  
+Removal of batch effects using residual networks.  
+\textit{Bioinformatics}, 33, 2017.
+
+\bibitem{Liu2020}
+Liu J. et al.  
+Defining cell types from multiple scRNA-seq datasets with LIGER.  
+\textit{Nat. Protoc.}, 15, 2020.
+
+\bibitem{Lotfollahi2019}
+Lotfollahi M. et al.  
+scGen predicts single-cell perturbation responses.  
+\textit{Nat. Methods}, 16, 2019.
+
+\bibitem{shaham2023discovery}
+Shaham U. et al.  
+Discovery of single independent latent variable.  
+\textit{arXiv:2110.05887}, 2023.
+
+\bibitem{Yu2023}
+Yu Y. et al.  
+Correcting batch effects in multiomics with ratio method.  
+\textit{Genome Biol.}, 24, 2023.
+
+\bibitem{jolliffe2002principal}
+Jolliffe I.T.  
+Principal Component Analysis. Springer, 2002.
+
+\bibitem{hyvarinen2001independent}
+Hyvärinen A. et al.  
+Independent Component Analysis. Wiley, 2001.
+
+\bibitem{Haghverdi2018}
+Haghverdi L. et al.  
+Batch effects corrected by mutual nearest neighbors.  
+\textit{Nat. Biotechnol.}, 36, 2018.
+
+\bibitem{Hie2019}
+Hie B. et al.  
+Efficient integration of heterogeneous scRNA-seq with Scanorama.  
+\textit{Nat. Biotechnol.}, 37, 2019.
+
+\bibitem{polanski2019bbknn}
+Polanski K. et al.  
+BBKNN: fast batch alignment of scRNA-seq.  
+\textit{Bioinformatics}, 2019.
+
+\bibitem{stuart2019comprehensive}
+Stuart T. et al.  
+Comprehensive integration of single-cell data.  
+\textit{Cell}, 177, 2019.
+
+\bibitem{korsunsky2019fast}
+Korsunsky I. et al.  
+Harmony: accurate integration of single-cell data.  
+\textit{Nat. Methods}, 16, 2019.
+
+\bibitem{Amodio2019}
+Amodio M. et al.  
+Exploring scRNA-seq with deep multitasking neural networks.  
+\textit{Nat. Methods}, 16, 2019.
+
+\bibitem{dong2022deepst}
+Dong K. et al.  
+DeepST: spatial transcriptome analysis with deep learning.  
+\textit{Cell Rep. Methods}, 2, 2022.
+
+\bibitem{li2023deepmnn}
+Li X. et al.  
+deepMNN: deep learning-based batch correction.  
+\textit{CSBJ}, 21, 2023.
+
+\bibitem{Frésard2019}
+Frésard L. et al.  
+Identification of rare-disease genes using blood transcriptomes.  
+\textit{Nat. Med.}, 25, 2019.
+
+\bibitem{katz2024supervised}
+Katz O. et al.  
+Supervised domain adaptation via distribution alignment.  
+\textit{TMLR}, 2024.
+
+\end{thebibliography}
+
+
+% \begin{thebibliography}{99}
+
+% \bibitem{Tran2020}
+% Hoa Thi Nhu Tran, Kok Siong Ang, Marion Chevrier, Xiaomeng Zhang, Nicole Yee Shin Lee, Michelle Goh, and Jinmiao Chen.  
+% \newblock A benchmark of batch-effect correction methods for single-cell RNA sequencing data.  
+% \newblock \textit{Genome Biology}, vol. 21, no. 1, p. 12, 2020.  
+% \newblock \doi{10.1186/s13059-019-1850-9}.
+
+% \bibitem{seuraV3}
+% Tim Stuart, Andrew Butler, Paul Hoffman, Christoph Hafemeister, Efthymia Papalexi, William M. Mauck III, Yuhan Hao, Marlon Stoeckius, Peter Smibert, and Rahul Satija.  
+% \newblock Comprehensive Integration of Single-Cell Data.  
+% \newblock \textit{Cell}, vol. 177, no. 7, pp. 1888--1902.e21, Jun. 2019.  
+% \newblock \doi{10.1016/j.cell.2019.05.031}.
+
+% \bibitem{mcinnes2020umap}
+% Leland McInnes, John Healy, and James Melville.  
+% \newblock UMAP: Uniform Manifold Approximation and Projection for Dimension Reduction.  
+% \newblock \textit{arXiv preprint arXiv:1802.03426}, 2020.  
+% \newblock URL: \url{https://arxiv.org/abs/1802.03426}.
+
+% \bibitem{JMLR:v13:gretton12a}
+% Arthur Gretton, Karsten M. Borgwardt, Malte J. Rasch, Bernhard Schölkopf, and Alexander Smola.  
+% \newblock A Kernel Two-Sample Test.  
+% \newblock \textit{Journal of Machine Learning Research}, vol. 13, pp. 723--773, 2012.  
+
+% \bibitem{luecken2022}
+% Malte D. Luecken, Maren B\"uttner, Kridsadakorn Chaichoompu, Anna Danese, Marta Interlandi, Michaela F. Müller, Daniel C. Strobl, Luke Zappia, Martin Dugas, Maria Colomé-Tatché, and Fabian J. Theis.  
+% \newblock Benchmarking atlas-level data integration in single-cell genomics.  
+% \newblock \textit{Nature Methods}, vol. 19, no. 1, pp. 41--50, 2022.  
+% \newblock \doi{10.1038/s41592-021-01336-8}.
+
+
+% \bibitem{freytag2015comparison}
+% Saskia Freytag, Luyi Tian, Ingrid G. Lönnstedt, Melanie Bahlo, and Alicia Oshlack.  
+% \newblock Comparison of clustering tools in R for medium-sized 10x Genomics single-cell RNA-sequencing data.  
+% \newblock \textit{F1000Research}, vol. 7, p. 1297, 2018.  
+% \newblock \doi{10.12688/f1000research.15666.2}.
+
+% \bibitem{lotfollahi2019scgen}
+% Mojtaba Lotfollahi, Max D. Luecken, Milad Khosravi, and Fabian J. Theis.  
+% \newblock Conditional out-of-sample generation for unpaired data using trVAE.  
+% \newblock \textit{bioRxiv}, 2019.  
+% \newblock \doi{10.1101/
+% 2021.04.16.440209}.
+
+% \bibitem{schubert2017dbscan}
+% Erich Schubert, Jörg Sander, Martin Ester, Hans-Peter Kriegel, and Xiaowei Xu.  
+% \newblock DBSCAN revisited, revisited: why and how you should (still) use DBSCAN.  
+% \newblock \textit{ACM Transactions on Database Systems (TODS)}, vol. 42, no. 3, pp. 1--21, 2017.  
+% \newblock \doi{10.1145/3068335}.
+
+% \bibitem{Titus2022}
+% Aaron J. Titus, Sarah Gallimore, Caroline Salas, John Quackenbush, and Kimberly D. Siegmund.  
+% \newblock A framework for cross-platform single-cell RNA-seq analysis of tumor microenvironments.  
+% \newblock \textit{Genome Biology}, vol. 23, no. 1, p. 64, 2022.  
+% \newblock \doi{10.1186/s13059-022-02609-1}.
+
+% \bibitem{Chari2021}
+% Tanu S. Chari, Megan M. Pachter, Dana L. Goldberg, and Lior Pachter.  
+% \newblock The specious art of single-cell genomics.  
+% \newblock \textit{Genome Biology}, vol. 22, no. 1, p. 321, 2021.  
+% \newblock \doi{10.1186/s13059-021-02541-8}.
+
+% \bibitem{shaham2017removal}
+% Uri Shaham, Kelly P. Stanton, Jun Zhao, Huamin Li, Khadir Raddassi, Ruth Montgomery, and Yuval Kluger.  
+% \newblock Removal of batch effects using distribution-matching residual networks.  
+% \newblock \textit{Bioinformatics}, vol. 33, no. 16, pp. 2539--2546, 2017.  
+% \newblock Oxford University Press.
+
+% \bibitem{Liu2020}
+% Jialin Liu, Chao Gao, Joshua Sodicoff, Velina Kozareva, Evan Z. Macosko, and Joshua D. Welch.  
+% \newblock Jointly defining cell types from multiple single-cell datasets using LIGER.  
+% \newblock \textit{Nature Protocols}, vol. 15, no. 11, pp. 3632--3662, Nov. 2020.  
+% \newblock \doi{10.1038/s41596-020-0391-8}.
+
+% \bibitem{Lotfollahi2019}
+% Mohammad Lotfollahi, F. Alexander Wolf, and Fabian J. Theis.  
+% \newblock scGen predicts single-cell perturbation responses.  
+% \newblock \textit{Nature Methods}, vol. 16, no. 8, pp. 715--721, Aug. 2019.  
+% \newblock \doi{10.1038/s41592-019-0494-8}.
+
+% \bibitem{shaham2023discovery}
+% Uri Shaham, Jonathan Svirsky, Ori Katz, and Ronen Talmon.  
+% \newblock Discovery of Single Independent Latent Variable.  
+% \newblock \textit{arXiv preprint arXiv:2110.05887}, 2023.  
+% \newblock URL: \url{https://arxiv.org/abs/2110.05887}.
+
+% \bibitem{Yu2023}
+% Ying Yu, Naixin Zhang, Yuanbang Mai, Luyao Ren, Qiaochu Chen, Zehui Cao, Qingwang Chen, Yaqing Liu, Wanwan Hou, Jingcheng Yang, Huixiao Hong, Joshua Xu, Weida Tong, Lianhua Dong, Leming Shi, Xiang Fang, and Yuanting Zheng.  
+% \newblock Correcting batch effects in large-scale multiomics studies using a reference-material-based ratio method.  
+% \newblock \textit{Genome Biology}, vol. 24, no. 1, p. 201, Sep. 2023.  
+% \newblock \doi{10.1186/s13059-023-03047-z}.
+
+% \bibitem{Pierson2015}
+% Emma Pierson and Christopher Yau.  
+% \newblock ZIFA: Dimensionality reduction for zero-inflated single-cell gene expression analysis.  
+% \newblock \textit{Genome Biology}, vol. 16, no. 1, p. 241, Nov. 2015.  
+% \newblock \doi{10.1186/s13059-015-0805-z}.
+% \bibitem{jolliffe2002principal}
+% Ian T. Jolliffe.  
+% \newblock \textit{Principal Component Analysis}.  
+% \newblock 2nd ed., Springer Series in Statistics, New York, 2002.  
+% \newblock \doi{10.1007/b98835}.
+
+% \bibitem{hyvarinen2001independent}
+% Aapo Hyvärinen, Juha Karhunen, and Erkki Oja.  
+% \newblock \textit{Independent Component Analysis}.  
+% \newblock John Wiley \& Sons, 2001.
+% \bibitem{Haghverdi2018}
+% Laleh Haghverdi, Aaron T. L. Lun, Michael D. Morgan, and John C. Marioni.  
+% \newblock Batch effects in single-cell RNA-sequencing data are corrected by matching mutual nearest neighbors.  
+% \newblock \emph{Nature Biotechnology}, 36(5):421--427, May 2018.  
+% \newblock \doi{10.1038/nbt.4091}.
+
+% \bibitem{Hie2019}
+% Brian Hie, Bryan Bryson, and Bonnie Berger.  
+% \newblock Efficient integration of heterogeneous single-cell transcriptomes using Scanorama.  
+% \newblock \emph{Nature Biotechnology}, 37(6):685--691, June 2019.  
+% \newblock \doi{10.1038/s41587-019-0113-3}.
+
+% \bibitem{polanski2019bbknn}
+% Krzysztof Polański, Matthew D. Young, Zhichao Miao, Kerstin B. Meyer, Sarah A. Teichmann, and Jong-Eun Park.  
+% \newblock BBKNN: Fast Batch Alignment of Single Cell Transcriptomes.  
+% \newblock \emph{Bioinformatics}, 2019.  
+% \newblock \doi{10.1093/bioinformatics/btz625}.
+
+% \bibitem{stuart2019comprehensive}
+% Tim Stuart, Andrew Butler, Paul Hoffman, Christoph Hafemeister, Efthymia Papalexi, William M. Mauck, Yuhan Hao, Marlon Stoeckius, Peter Smibert, and Rahul Satija.  
+% \newblock Comprehensive integration of single-cell data.  
+% \newblock \emph{Cell}, 177(7):1888--1902, 2019.  
+% \newblock Elsevier.
+
+% \bibitem{korsunsky2019fast}
+% Ilya Korsunsky, Nghia Millard, Jean Fan, Kamil Slowikowski, Fan Zhang, Kevin Wei, Yuriy Baglaenko, Michael Brenner, Po-Ru Loh, and Soumya Raychaudhuri.  
+% \newblock Fast, sensitive and accurate integration of single-cell data with Harmony.  
+% \newblock \emph{Nature Methods}, 16(12):1289--1296, 2019.
+
+% \bibitem{Liu2020}
+% Jialin Liu, Chao Gao, Joshua Sodicoff, Velina Kozareva, Evan Z. Macosko, and Joshua D. Welch.  
+% \newblock Jointly defining cell types from multiple single-cell datasets using LIGER.  
+% \newblock \emph{Nature Protocols}, 15(11):3632--3662, November 2020.  
+% \newblock \doi{10.1038/s41596-020-0391-8}.
+% \bibitem{Amodio2019}
+% Matteo Amodio, David van Dijk, Karthik Srinivasan, Weisong Chen, Hedi Mohsen, Kevin R. Moon, Andrew Campbell, Yuanhua Zhao, Xiaomei Wang, Muthukumar Venkataswamy, et al.
+% \newblock Exploring single-cell data with deep multitasking neural networks.
+% \newblock \textit{Nature Methods}, 16(11):1139--1145, 2019.
+% \newblock \doi{10.1038/s41592-019-0576-7}.
+
+% \bibitem{dong2022deepst}
+% Kexin Dong, Haotian Ding, Ziyi Liu, Chao Ma, Hongyu Chen, Qiang Fang, Yu Hou, Yunyan Hou, Sheng Wang, Jinguo Wang, et al.
+% \newblock DeepST: spatial transcriptome analysis using deep learning.
+% \newblock \textit{Cell Reports Methods}, 2(7):100205, 2022.
+% \newblock \doi{10.1016/j.crmeth.2022.100205}.
+
+% \bibitem{li2023deepmnn}
+% Xiao Li, Chuan Tang, Juexin Wang, Jian Yang, Dahai Lin, and Jinguo Wang.
+% \newblock deepMNN: Deep learning-based single-cell RNA sequencing data batch correction using mutual nearest neighbors.
+% \newblock \textit{Computational and Structural Biotechnology Journal}, 21:1011--1021, 2023.
+% \newblock \doi{10.1016/j.csbj.2023.01.024}.
+% \bibitem{Frésard2019}
+% Laure Frésard, Craig Smail, Nicole M. Ferraro, Nicole A. Teran, Xin Li, Kevin S. Smith, Devon Bonner, Kristin D. Kernohan, Shruti Marwaha, Zachary Zappala, Brunilda Balliu, Joe R. Davis, Boxiang Liu, Cameron J. Prybol, Jennefer N. Kohler, Diane B. Zastrow, Chloe M. Reuter, Dianna G. Fisk, Megan E. Grove, Jean M. Davidson, Taila Hartley, Ruchi Joshi, Benjamin J. Strober, Sowmithri Utiramerur, David R. Adams, and many others.
+% \newblock Identification of rare-disease genes using blood transcriptome sequencing and large control cohorts.
+% \newblock \textit{Nature Medicine}, 25(6):911--919, June 2019.
+% \newblock \doi{10.1038/s41591-019-0457-8}.
+
+% \bibitem{katz2024supervised}
+% Ori Katz, Ronen Talmon, and Uri Shaham.
+% \newblock Supervised Domain Adaptation Based on Marginal and Conditional Distributions Alignment.
+% \newblock \textit{Transactions on Machine Learning Research}, 2024.
+% \newblock \url{https://openreview.net/forum?id=ffBj12yh58}.
+
+
+% \end{thebibliography}
+
+
+
+
+
+%% sample for biography with author's image
+% \begin{biography}{{\color{black!20}\rule{77pt}{77pt}}}{\author{Author Name.} This is sample author biography text. The values provided in the optional argument are meant for sample purposes. There is no need to include the width and height of an image in the optional argument for live articles. This is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text.}
+% \end{biography}
+
+% %% sample for biography without author's image
+% \begin{biography}{}{\author{Author Name.} This is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text this is sample author biography text.}
+% \end{biography}
+
+\end{document}
